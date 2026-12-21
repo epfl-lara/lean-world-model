@@ -1,9 +1,30 @@
 import argparse
 import os
 import random
+import sys
+from pathlib import Path
 
 import pandas as pd
 from datasets import Dataset, load_dataset
+
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+from utils.prompt_utils import instruction_for, with_instruction  # noqa: E402
+
+
+def to_reasoning_prompts(records: list[dict]) -> list[dict]:
+    """Swap each prompt's instruction for the informal-reasoning one (paper, Appendix F.5),
+    for the GRPO epoch after reasoning SFT. The statement block is left as it is."""
+    for record in records:
+        extra = record["extra_info"]
+        tgat_prompt = extra["question_field"] == "question_feedback"
+        question = with_instruction(extra["question"], tgat_prompt=tgat_prompt, reasoning=True)
+        if instruction_for(tgat_prompt=tgat_prompt, reasoning=True) not in question:
+            raise ValueError(f"no known instruction in the prompt of {extra['uuid']}")
+        record["prompt"][-1]["content"] = question
+        extra["question"] = question
+        extra["reasoning"] = True
+    return records
+
 
 def convert_row(row: dict, question_field: str, include_system_prompt: bool) -> dict:
     # Exactly one trailing newline, as in every SFT prompt (tests/test_prompt_format_contract.py).
@@ -128,6 +149,8 @@ def main():
     parser.add_argument("--val_output", default=None)
     parser.add_argument("--question_field", default="question")
     parser.add_argument("--include_system_prompt", action="store_true")
+    parser.add_argument("--reasoning", action="store_true",
+                        help="Use the informal-reasoning instruction (continuation after reasoning SFT).")
     parser.add_argument("--val_size", type=float, default=0.02)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
@@ -167,6 +190,9 @@ def main():
             args.val_input, args.question_field, args.include_system_prompt
         )
 
+    if args.reasoning:
+        train_records = to_reasoning_prompts(train_records)
+        val_records = to_reasoning_prompts(val_records)
     val_records = _drop_validation_leakage(train_records, val_records)
     write_parquet(train_records, train_output)
     write_parquet(val_records, val_output)

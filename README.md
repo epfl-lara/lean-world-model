@@ -53,6 +53,7 @@ Run everything from the repository root.
 | GRPO, WM8 | `bash src/training/grpo/run_feedback_grpo.sh` |
 | GRPO, S8 | `MODEL_PATH=<S8 self-distilled checkpoint> bash src/training/grpo/run_classic_grpo.sh` |
 | Reasoning SFT | `bash src/training/sft/train.sh src/training/sft/reasoning_sft_wm8.yaml` (S8: `reasoning_sft_s8.yaml`) |
+| Reasoning GRPO | `MODEL_PATH=<reasoning SFT checkpoint> REASONING=1 TOTAL_EPOCHS=1 EXPERIMENT_NAME=wm8-reasoning-grpo bash src/training/grpo/run_feedback_grpo.sh` (S8: `run_classic_grpo.sh`) |
 | Sampling | `python src/evaluate_prover_model_run.py -m EPFL-LARA/lean-world-model-qwen3-8b-grpo -i benchmarks/minif2f.jsonl -ma 32 --feedback --raw_outputs --seed 0` |
 | Lean verification | `python src/evaluate_prover_lean_verifier.py -i results/<run>_raw.json` |
 | Mean and std over runs | `python src/eval/aggregate_runs.py results/*_lean_results.json` |

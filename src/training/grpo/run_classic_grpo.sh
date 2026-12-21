@@ -12,12 +12,17 @@
 # pool filtered with WM8's attempts. Appendix A.3 filters the pool with each prover's own
 # attempts (src/data/build_qwen3_grpo_splits.py); rl_data does not publish an S8 pool.
 #
-# Every setting below can be overridden from the environment. Documented variant:
+# Every setting below can be overridden from the environment. Documented variants:
 #   S8 with SFT replay (the control run of Section 5.2):
 #         SFT_REPLAY_ENABLED=1 EXPERIMENT_NAME=s8-grpo-replay
 #         Replay then uses grpo.sh's settings for this arm: split sft_replay_classic of
 #         formalmathatepfl/sft_classic, rho = 0.1, 128 examples per optimizer step,
 #         micro-batch 1, seed 1234, at most 32,768 tokens (Table 10).
+#   Informal-reasoning continuation (S8 + reasoning, Section 4.3): one further epoch from
+#   the checkpoint written by src/training/sft/reasoning_sft_s8.yaml, on the same prompts
+#   with the informal-reasoning instruction (REASONING=1; Appendix F.5):
+#         MODEL_PATH=<reasoning SFT checkpoint> REASONING=1 TOTAL_EPOCHS=1
+#         EXPERIMENT_NAME=s8-reasoning-grpo
 set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)

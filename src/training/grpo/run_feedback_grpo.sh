@@ -26,10 +26,10 @@
 #         The appendix run also used one epoch, additional reward penalties, another replay
 #         pool and an older version of the training code; this switch changes only the mask.
 #   Informal-reasoning continuation (WM8 + reasoning, Section 4.3): one further epoch from
-#   the checkpoint written by src/training/sft/reasoning_sft_wm8.yaml:
-#         MODEL_PATH=<reasoning SFT checkpoint> TOTAL_EPOCHS=1
-#         rl_data holds the prompt fields question and question_feedback only; the RL
-#         prompts of this stage are not part of this release.
+#   the checkpoint written by src/training/sft/reasoning_sft_wm8.yaml, on the same prompts
+#   with the informal-reasoning instruction (REASONING=1; Appendix F.5):
+#         MODEL_PATH=<reasoning SFT checkpoint> REASONING=1 TOTAL_EPOCHS=1
+#         EXPERIMENT_NAME=wm8-reasoning-grpo
 set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)

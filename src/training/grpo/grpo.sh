@@ -107,6 +107,10 @@ HF_VAL_SPLIT=${HF_VAL_SPLIT:-validation}
 TRAIN_FILES=${TRAIN_FILES:-${DEFAULT_TRAIN_FILES}}
 VAL_FILES=${VAL_FILES:-${DEFAULT_VAL_FILES}}
 QUESTION_FIELD=${QUESTION_FIELD:-${DEFAULT_QUESTION_FIELD}}
+# REASONING=1 swaps the instruction of every prompt for the informal-reasoning one, for the
+# GRPO epoch after reasoning SFT (Section 4.3; Appendix F.5).
+REASONING=${REASONING:-0}
+if [[ "${REASONING,,}" == "1" || "${REASONING,,}" == "true" ]]; then REASONING=True; else REASONING=False; fi
 
 # Sequence lengths (Table 11): 2,048 prompt tokens, 30,720 response tokens, 32,768 in total.
 # Generation ends on the model's own EOS token. vLLM allows each request
@@ -596,6 +600,7 @@ TRAINER_OVERRIDES=(
 
 if [[ "${GRPO_DRY_RUN}" == "1" ]]; then
     set +x
+    echo "# GRPO_DRY_RUN=1: prompts ${QUESTION_FIELD}, reasoning=${REASONING}"
     echo "# GRPO_DRY_RUN=1: environment read by the trainer and LeanRewardManager"
     env | LC_ALL=C sort | grep -E '^(LEAN_[A-Z0-9_]*|VERL_FILE_LOGGER_PATH|WANDB_DIR|WANDB_RUN_ID|WANDB_RESUME|HYDRA_FULL_ERROR|GRPO_CHECKPOINT_SELECTOR_PATH)=' || true
     printf '%s\n' "${TRAINER_ENV[@]}"
@@ -609,7 +614,7 @@ DATA_NEEDS_PREPARE=0
 if [[ "${PREPARE_DATA}" == "1" || "${PREPARE_DATA}" == "true" || ! -f "${TRAIN_FILES}" || ! -f "${VAL_FILES}" ]]; then
     DATA_NEEDS_PREPARE=1
 elif [[ "${PREPARE_DATA}" == "auto" ]]; then
-    EXISTING_QUESTION_FIELD=$(python3 - "${TRAIN_FILES}" <<'PY'
+    EXISTING_PROMPTS=$(python3 - "${TRAIN_FILES}" <<'PY'
 import sys
 import pandas as pd
 
@@ -620,12 +625,12 @@ try:
         print("")
     else:
         extra = df.iloc[0]["extra_info"]
-        print(extra.get("question_field", "") if isinstance(extra, dict) else "")
+        print(f'{extra.get("question_field", "")}|{bool(extra.get("reasoning", False))}' if isinstance(extra, dict) else "")
 except Exception:
     print("")
 PY
 )
-    if [[ "${EXISTING_QUESTION_FIELD}" != "${QUESTION_FIELD}" ]]; then
+    if [[ "${EXISTING_PROMPTS}" != "${QUESTION_FIELD}|${REASONING}" ]]; then
         DATA_NEEDS_PREPARE=1
     fi
 fi
@@ -642,6 +647,9 @@ if [[ "${DATA_NEEDS_PREPARE}" == "1" ]]; then
         --val_output "${VAL_FILES}"
         --question_field "${QUESTION_FIELD}"
     )
+    if [[ "${REASONING}" == "True" ]]; then
+        PREPARE_ARGS+=(--reasoning)
+    fi
     if [[ -n "${HF_DATASET}" ]]; then
         PREPARE_ARGS+=(
             --hf_dataset "${HF_DATASET}"

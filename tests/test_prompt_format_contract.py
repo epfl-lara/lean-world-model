@@ -64,3 +64,26 @@ def test_launcher_applies_no_chat_markers():
     for marker in ("im_start", "im_end", "<|User|>", "<|Assistant|>"):
         assert marker not in line, f"{marker} appeared in the prompt template"
     assert 'message["content"]' in line and re.search(r'role.*==.*"user"', line)
+
+
+def test_reasoning_prompts_swap_only_the_instruction():
+    """REASONING=1 (GRPO after reasoning SFT) gives the reasoning-SFT prompt of each statement."""
+    import pytest
+    from utils.prompt_utils import (
+        prompt_template,
+        prompt_template_feedback,
+        prompt_template_reasoning,
+        prompt_template_reasoning_feedback,
+    )
+
+    statement = "theorem t : True := by sorry"
+    for field, plain, reasoning in (
+        ("question", prompt_template, prompt_template_reasoning),
+        ("question_feedback", prompt_template_feedback, prompt_template_reasoning_feedback),
+    ):
+        row = {"data_source": "d", "uuid": "u", field: plain(statement)}
+        out = prd.to_reasoning_prompts([prd.convert_row(row, field, False)])[0]
+        assert out["prompt"][0]["content"] == reasoning(statement)
+        assert out["extra_info"]["question"] == reasoning(statement)
+    with pytest.raises(ValueError):
+        prd.to_reasoning_prompts([prd.convert_row({"data_source": "d", "uuid": "u", "question": QUESTION}, "question", False)])
