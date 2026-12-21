@@ -1,0 +1,69 @@
+# Continued pretraining (CPT) of Qwen3-8B-Base on Lean source and documentation
+# (paper, Appendix B, Table 8). The output is the starting checkpoint of initial SFT
+# for WM8, WM8-NR and S8 (src/training/sft/sft_wm8.yaml, src/training/sft/sft_s8.yaml).
+#
+#   bash src/training/sft/train.sh src/training/cpt/cpt_qwen3_8b.yaml
+#
+# WM4 uses the same settings on Qwen3-4B-Base:
+#
+#   bash src/training/sft/train.sh src/training/cpt/cpt_qwen3_8b.yaml \
+#     model_name_or_path=Qwen/Qwen3-4B-Base output_dir=outputs/cpt-qwen3-4b run_name=cpt-qwen3-4b
+#
+# Data: EPFL-LARA/lean-world-model-cpt (column `text`), registered as lean_cpt in
+# src/training/cpt/dataset_info.json. The pt stage appends the tokenizer's end-of-text
+# token to every document and packs the token stream into 32,768-token sequences.
+# The paper does not state the number of GPUs. Each optimizer step takes one packed
+# sequence per GPU (no gradient accumulation).
+# Relative paths resolve against the repository root, where train.sh runs.
+
+### model
+model_name_or_path: Qwen/Qwen3-8B-Base
+trust_remote_code: true
+
+### method
+stage: pt
+do_train: true
+finetuning_type: full
+deepspeed: src/training/ds_z2_config.json
+
+### dataset
+dataset: lean_cpt
+dataset_dir: src/training/cpt
+template: empty
+cutoff_len: 32768
+packing: true
+enable_thinking: false
+preprocessing_num_workers: 32
+dataloader_num_workers: 8
+overwrite_cache: true
+
+### output
+output_dir: outputs/cpt-qwen3-8b
+logging_steps: 5
+save_steps: 1000
+save_total_limit: 1
+overwrite_output_dir: true
+plot_loss: true
+
+### train
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 1
+learning_rate: 5.0e-6
+num_train_epochs: 1.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.03
+optim: adamw_torch
+bf16: true
+tf32: true
+gradient_checkpointing: true
+use_reentrant_gc: false
+flash_attn: fa2
+ddp_timeout: 180000000
+max_grad_norm: 1.0
+
+### eval
+do_eval: false
+
+### logging
+report_to: none
+run_name: cpt-qwen3-8b

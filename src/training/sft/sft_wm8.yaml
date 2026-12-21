@@ -1,0 +1,75 @@
+# Initial SFT of the world-model prover WM8 (paper, Appendix B, Table 9; prompt and
+# target formats in Appendix F.1). Starts from the CPT checkpoint written by
+# src/training/cpt/cpt_qwen3_8b.yaml.
+#
+#   bash src/training/sft/train.sh src/training/sft/sft_wm8.yaml
+#
+# WM4 uses the same settings from the Qwen3-4B-Base CPT checkpoint:
+#
+#   bash src/training/sft/train.sh src/training/sft/sft_wm8.yaml \
+#     model_name_or_path=outputs/cpt-qwen3-4b output_dir=outputs/sft-wm4 run_name=sft-wm4
+#
+# Data: EPFL-LARA/lean-world-model-sft, split train (question -> answer), registered as
+# lean_sft_feedback in src/training/sft/dataset_info.json. Template empty adds no chat
+# markup and no end-of-text token; the answers in the dataset end with <|endoftext|>.
+# neat_packing needs the LLaMA-Factory fork github.com/epfl-lara/LlamaFactory@360b8f1c.
+# The paper does not state the number of GPUs. Each optimizer step takes one packed
+# sequence per GPU (no gradient accumulation).
+# Relative paths resolve against the repository root, where train.sh runs.
+
+### model
+model_name_or_path: outputs/cpt-qwen3-8b
+trust_remote_code: true
+flash_attn: fa2
+enable_liger_kernel: true
+disable_gradient_checkpointing: false
+use_reentrant_gc: false
+
+### method
+stage: sft
+do_train: true
+finetuning_type: full
+deepspeed: src/training/ds_z2_config.json
+seed: 42
+data_seed: 42
+
+### dataset
+dataset: lean_sft_feedback
+dataset_dir: src/training/sft
+template: empty
+cutoff_len: 32768
+packing: true
+neat_packing: true
+train_on_prompt: false
+enable_thinking: false
+preprocessing_num_workers: 32
+dataloader_num_workers: 8
+overwrite_cache: true
+
+### output
+output_dir: outputs/sft-wm8
+logging_steps: 100
+save_steps: 1000
+save_total_limit: 2
+overwrite_output_dir: true
+plot_loss: true
+
+### train
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 1
+learning_rate: 1e-5
+num_train_epochs: 1.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.05
+optim: adamw_torch_fused
+bf16: true
+tf32: true
+ddp_timeout: 180000000
+max_grad_norm: 1.0
+
+### eval
+do_eval: false
+
+### logging
+report_to: none
+run_name: sft-wm8

@@ -1,0 +1,50 @@
+{
+  "lean_sft": {
+    "hf_hub_url": "formalmathatepfl/sft_classic",
+    "split": "train",
+    "columns": {
+      "prompt": "question",
+      "response": "answer"
+    }
+  },
+  "lean_sft_feedback": {
+    "hf_hub_url": "EPFL-LARA/lean-world-model-sft",
+    "split": "train",
+    "columns": {
+      "prompt": "question",
+      "response": "answer"
+    }
+  },
+  "lean_reasoning_sft": {
+    "hf_hub_url": "EPFL-LARA/lean-world-model-reasoning-sft",
+    "split": "train",
+    "columns": {
+      "prompt": "question",
+      "response": "answer"
+    }
+  },
+  "lean_reasoning_sft_feedback": {
+    "hf_hub_url": "EPFL-LARA/lean-world-model-reasoning-sft",
+    "split": "train",
+    "columns": {
+      "prompt": "question_feedback",
+      "response": "answer_feedback"
+    }
+  },
+  "self_distill_wm8": {
+    "file_name": "../../../data/self_distill_wm8.parquet",
+    "formatting": "alpaca",
+    "columns": {
+      "prompt": "question",
+      "response": "answer"
+    }
+  },
+  "self_distill_s8": {
+    "file_name": "../../../data/self_distill_s8.parquet",
+    "formatting": "alpaca",
+    "columns": {
+      "prompt": "question",
+      "response": "answer"
+    }
+  }
+}

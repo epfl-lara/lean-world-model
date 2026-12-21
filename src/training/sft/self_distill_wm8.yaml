@@ -1,0 +1,83 @@
+# Self-distillation SFT of WM8 (paper, Appendix A.3; Appendix B, Table 9). Starts from
+# the initial-SFT checkpoint written by src/training/sft/sft_wm8.yaml. The output is the
+# starting checkpoint of WM8's GRPO.
+#
+#   bash src/training/sft/train.sh src/training/sft/self_distill_wm8.yaml
+#
+# To start from the published WM8 checkpoint before GRPO instead, add
+# model_name_or_path=EPFL-LARA/lean-world-model-qwen3-8b-sft.
+#
+# Data: a local file, data/self_distill_wm8.parquet at the repository root, registered as
+# self_distill_wm8 in src/training/sft/dataset_info.json, with columns question and answer
+# in the format of EPFL-LARA/lean-world-model-sft (world-model prompt; each answer ends
+# with <|endoftext|>). The targets are the initial-SFT checkpoint's Lean-verified responses
+# to the self_distillation split of formalmathatepfl/rl_data (29,480 problems; 16 samples
+# per problem, temperature 0.5, top-p 0.95), with predicted feedback replaced by Lean's
+# annotations and repair responses retained.
+# This release does not include the script that assembles these targets.
+# neat_packing needs the LLaMA-Factory fork github.com/epfl-lara/LlamaFactory@360b8f1c.
+# The paper does not state the number of GPUs. Each optimizer step takes one packed
+# sequence per GPU (no gradient accumulation).
+# Relative paths resolve against the repository root, where train.sh runs.
+
+### model
+# Start from the completed feedback/proof-repair SFT weights.
+model_name_or_path: outputs/sft-wm8
+trust_remote_code: true
+flash_attn: fa2
+enable_liger_kernel: true
+disable_gradient_checkpointing: false
+use_reentrant_gc: false
+
+### method
+stage: sft
+do_train: true
+finetuning_type: full
+deepspeed: src/training/ds_z2_config.json
+seed: 42
+data_seed: 42
+
+### dataset
+dataset: self_distill_wm8
+dataset_dir: src/training/sft
+template: empty
+cutoff_len: 32768
+packing: true
+neat_packing: true
+train_on_prompt: false
+enable_thinking: false
+preprocessing_num_workers: 32
+dataloader_num_workers: 8
+overwrite_cache: true
+
+### output
+output_dir: outputs/self-distill-wm8
+logging_steps: 10
+# Keep only the final model written by the SFT workflow.
+save_strategy: "no"
+overwrite_output_dir: false
+plot_loss: true
+
+### train
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 1
+learning_rate: 2.0e-6
+num_train_epochs: 1.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.03
+optim: adamw_torch_fused
+weight_decay: 0.0
+bf16: true
+tf32: true
+ddp_timeout: 180000000
+max_grad_norm: 1.0
+average_tokens_across_devices: true
+include_num_input_tokens_seen: true
+include_tokens_per_second: true
+
+### eval
+do_eval: false
+
+### logging
+report_to: none
+run_name: self-distill-wm8
