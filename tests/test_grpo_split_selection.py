@@ -268,14 +268,6 @@ def test_entry_scripts_do_not_repeat_a_key_grpo_sh_sets(launch, name):
 # ------------------------------------------------------------------ grpo.sh, GRPO_DRY_RUN=1
 
 
-def _bash_major():
-    completed = subprocess.run(['bash', '-c', 'echo ${BASH_VERSINFO[0]}'], capture_output=True, text=True)
-    return int(completed.stdout.strip() or 0)
-
-
-needs_bash4 = pytest.mark.skipif(_bash_major() < 4, reason='grpo.sh needs bash 4 or newer')
-
-
 def _dry_run(tmp_path, overrides=None, args=()):
     """grpo.sh with GRPO_DRY_RUN=1: (exit code, env lines, Hydra overrides, stderr)."""
     drop = set(KEYS) | {'GRPO_DRY_RUN', 'LOGGER', 'VERL_ROOT', 'REWARD_MANAGER_NAME', 'REWARD_MANAGER_PATH',
@@ -293,7 +285,6 @@ def _dry_run(tmp_path, overrides=None, args=()):
     return result.returncode, environment, values, result.stderr
 
 
-@needs_bash4
 def test_grpo_sh_dry_run_stops_before_data_ray_and_gpus(tmp_path):
     code, environment, values, stderr = _dry_run(tmp_path, {'FEEDBACK_AUX': '1'})
     assert code == 0, stderr
@@ -301,7 +292,6 @@ def test_grpo_sh_dry_run_stops_before_data_ray_and_gpus(tmp_path):
     assert not (tmp_path / 'run').exists(), 'the dry run must not prepare data or create run directories'
 
 
-@needs_bash4
 @pytest.mark.parametrize('feedback_aux', ['1', '0'])
 def test_grpo_sh_defaults_are_the_paper_settings(tmp_path, feedback_aux):
     """Tables 10 and 11 and Equation 1, for every value a launcher leaves to grpo.sh."""
@@ -313,7 +303,7 @@ def test_grpo_sh_defaults_are_the_paper_settings(tmp_path, feedback_aux):
         'actor_rollout_ref.actor.ppo_micro_batch_size_per_gpu': '1',
         'data.max_prompt_length': '2048', 'data.max_response_length': '30720',
         'actor_rollout_ref.rollout.max_model_len': '32768', 'actor_rollout_ref.rollout.n': '8',
-        'actor_rollout_ref.rollout.top_p': '0.95',
+        'actor_rollout_ref.rollout.top_p': '1.0',
         'actor_rollout_ref.rollout.val_kwargs.temperature': '0.3',
         'actor_rollout_ref.rollout.val_kwargs.top_p': '0.95',
         'actor_rollout_ref.rollout.val_kwargs.n': '1',
@@ -354,14 +344,12 @@ def test_grpo_sh_defaults_are_the_paper_settings(tmp_path, feedback_aux):
     assert environment['PYTHONPATH'].split(':')[0].endswith('/src')
 
 
-@needs_bash4
 def test_grpo_sh_standard_arm_requires_a_start_checkpoint(tmp_path):
     code, _, values, stderr = _dry_run(tmp_path, {'FEEDBACK_AUX': '0'})
     assert code == 2 and not values
     assert 'MODEL_PATH is required' in stderr
 
 
-@needs_bash4
 def test_grpo_sh_logger_and_reward_manager_are_selectable(tmp_path):
     code, _, values, stderr = _dry_run(tmp_path, {'FEEDBACK_AUX': '1', 'LOGGER': 'wandb'})
     assert code == 0, stderr
@@ -376,7 +364,6 @@ def test_grpo_sh_logger_and_reward_manager_are_selectable(tmp_path):
     assert values['reward.reward_manager.module.path'] == str(custom)
 
 
-@needs_bash4
 def test_grpo_sh_verl_root_is_optional_and_goes_first(tmp_path):
     verl_root = tmp_path / 'verl_checkout'
     (verl_root / 'verl').mkdir(parents=True)
@@ -389,7 +376,6 @@ def test_grpo_sh_verl_root_is_optional_and_goes_first(tmp_path):
     assert code == 2 and 'verl source not found' in stderr
 
 
-@needs_bash4
 def test_grpo_sh_replay_switch_selects_the_arm_pool(tmp_path):
     code, _, values, stderr = _dry_run(tmp_path, {'FEEDBACK_AUX': '1', 'SFT_REPLAY_ENABLED': '1'})
     assert code == 0, stderr

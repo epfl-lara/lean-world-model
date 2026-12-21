@@ -35,7 +35,8 @@ Python 3.12, CUDA 12.
 
 ```bash
 pip install -r requirements.txt
-pip install --no-deps "verl @ git+https://github.com/Lemmy00/verl.git@80f6c39d022a8ab76c5fb0053f9c5dd3277934b6"  # veRL with the Lean reward (branch iclr2027)
+pip install flash-attn --no-build-isolation
+pip install --no-deps "verl @ git+https://github.com/Lemmy00/verl.git@bcf35cf0583d2f372291fa8c59b3b4d07232ef61"  # veRL with the Lean reward (branch iclr2027)
 bash scripts/setup_lean.sh                                                          # Lean v4.15.0 + Mathlib
 ```
 
@@ -54,6 +55,7 @@ Run everything from the repository root.
 | GRPO, S8 | `MODEL_PATH=<S8 self-distilled checkpoint> bash src/training/grpo/run_classic_grpo.sh` |
 | Reasoning SFT | `bash src/training/sft/train.sh src/training/sft/reasoning_sft_wm8.yaml` (S8: `reasoning_sft_s8.yaml`) |
 | Reasoning GRPO | `MODEL_PATH=<reasoning SFT checkpoint> REASONING=1 TOTAL_EPOCHS=1 EXPERIMENT_NAME=wm8-reasoning-grpo bash src/training/grpo/run_feedback_grpo.sh` (S8: `run_classic_grpo.sh`) |
+| Export GRPO checkpoint | `python src/model/verl_checkpoint_to_hf.py --checkpoint runs/<experiment>/checkpoints/global_step_<N> --output models/<name> --reference <start_model>` |
 | Sampling | `python src/evaluate_prover_model_run.py -m EPFL-LARA/lean-world-model-qwen3-8b-grpo -i benchmarks/minif2f.jsonl -ma 32 --feedback --raw_outputs --seed 0` |
 | Lean verification | `python src/evaluate_prover_lean_verifier.py -i results/<run>_raw.json` |
 | Mean and std over runs | `python src/eval/aggregate_runs.py results/*_lean_results.json` |

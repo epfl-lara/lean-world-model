@@ -110,7 +110,8 @@ QUESTION_FIELD=${QUESTION_FIELD:-${DEFAULT_QUESTION_FIELD}}
 # REASONING=1 swaps the instruction of every prompt for the informal-reasoning one, for the
 # GRPO epoch after reasoning SFT (Section 4.3; Appendix F.5).
 REASONING=${REASONING:-0}
-if [[ "${REASONING,,}" == "1" || "${REASONING,,}" == "true" ]]; then REASONING=True; else REASONING=False; fi
+REASONING_LC=$(printf '%s' "${REASONING}" | tr '[:upper:]' '[:lower:]')
+if [[ "${REASONING_LC}" == "1" || "${REASONING_LC}" == "true" ]]; then REASONING=True; else REASONING=False; fi
 
 # Sequence lengths (Table 11): 2,048 prompt tokens, 30,720 response tokens, 32,768 in total.
 # Generation ends on the model's own EOS token. vLLM allows each request
@@ -145,9 +146,10 @@ FILTER_OVERLONG_PROMPTS=${FILTER_OVERLONG_PROMPTS:-${DEFAULT_FILTER_OVERLONG_PRO
 
 # vLLM tensor parallelism.
 TENSOR_PARALLEL_SIZE=${TENSOR_PARALLEL_SIZE:-1}
-# Training sampling (Table 11): temperature 1.0 (verl's default, not overridden) and
-# top-p 0.95.
-ROLLOUT_TOP_P=${ROLLOUT_TOP_P:-0.95}
+# Training sampling: temperature 1.0 (verl's default, not overridden) and top-p 1.0 so
+# rollouts match the full untruncated policy distribution used in the GRPO update. The
+# paper's initial runs (Table 11) used top-p 0.95; set ROLLOUT_TOP_P=0.95 to match them.
+ROLLOUT_TOP_P=${ROLLOUT_TOP_P:-1.0}
 
 # Weight-sync bucket for the actor -> vLLM update. The default 2048 MB is smaller than
 # Qwen3's fp32 embedding matrix (about 2.4 GB for its 152k vocabulary), and the first
@@ -233,7 +235,7 @@ LEAN_RETRY_SLEEP=${LEAN_RETRY_SLEEP:-1.0}
 LEAN_REPLAY_TIMEOUT=${LEAN_REPLAY_TIMEOUT:-120}
 LEAN_VERSION=${LEAN_VERSION:-v4.15.0}
 LEAN_FEEDBACK_AUX=${LEAN_FEEDBACK_AUX:-${FEEDBACK_AUX_BOOL}}
-case "${LEAN_FEEDBACK_AUX,,}" in
+case "$(printf '%s' "${LEAN_FEEDBACK_AUX}" | tr '[:upper:]' '[:lower:]')" in
     1|true|yes|y|on) LEAN_FEEDBACK_AUX_BOOL=true ;;
     *)               LEAN_FEEDBACK_AUX_BOOL=false ;;
 esac
@@ -243,11 +245,11 @@ esac
 # profile for standalone code.
 LEAN_HEADER_CACHE_MODE=${LEAN_HEADER_CACHE_MODE:-adaptive}
 LEAN_INCREMENTAL_OPTIMIZATION=${LEAN_INCREMENTAL_OPTIMIZATION:-1}
-case "${LEAN_INCREMENTAL_OPTIMIZATION,,}" in
+case "$(printf '%s' "${LEAN_INCREMENTAL_OPTIMIZATION}" | tr '[:upper:]' '[:lower:]')" in
     1|true|yes|y|on) LEAN_INCREMENTAL_OPTIMIZATION_BOOL=true ;;
     *)               LEAN_INCREMENTAL_OPTIMIZATION_BOOL=false ;;
 esac
-if [[ "${LEAN_HEADER_CACHE_MODE,,}" == "off" && "${LEAN_INCREMENTAL_OPTIMIZATION_BOOL}" == "true" ]]; then
+if [[ "$(printf '%s' "${LEAN_HEADER_CACHE_MODE}" | tr '[:upper:]' '[:lower:]')" == "off" && "${LEAN_INCREMENTAL_OPTIMIZATION_BOOL}" == "true" ]]; then
     DEFAULT_LEAN_WARM_PRIMARY_HEADER=1
 else
     DEFAULT_LEAN_WARM_PRIMARY_HEADER=0
@@ -595,7 +597,7 @@ TRAINER_OVERRIDES=(
     trainer.max_actor_ckpt_to_keep="${MAX_CKPT_TO_KEEP}"
     trainer.val_before_train=False
     hydra.run.dir="${RUN_ROOT}/hydra"
-    "${EXTRA_ARGS[@]}"
+    ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
 )
 
 if [[ "${GRPO_DRY_RUN}" == "1" ]]; then
