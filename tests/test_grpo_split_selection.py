@@ -14,7 +14,7 @@ CLASSIC, FEEDBACK = 'run_classic_grpo.sh', 'run_feedback_grpo.sh'
 LAUNCHERS = [CLASSIC, FEEDBACK]
 # The standard-prover launcher has no default start checkpoint.
 CLASSIC_MODEL = 'example/s8-self-distilled'
-RL_DATA_REVISION = '55410d531e86938a231149784fb693b246b9bfc1'
+RL_DATA_REVISION = '5c99dce377f387bd271d726f205e69380b792a9d'
 KEYS = ['HF_DATASET', 'HF_DATASET_REVISION', 'HF_TRAIN_SPLIT', 'HF_VAL_SPLIT', 'QUESTION_FIELD',
         'TRAIN_FILES', 'VAL_FILES', 'VAL_MAX_SAMPLES', 'EXPERIMENT_NAME', 'PREPARE_DATA',
         'MAX_PROMPT_LENGTH', 'MAX_RESPONSE_LENGTH', 'MAX_MODEL_LEN',
@@ -84,9 +84,9 @@ def test_default_split_is_the_ordinary_pool(launch, name):
 
 
 @pytest.mark.parametrize('name', LAUNCHERS)
-def test_rl_prompts_are_pinned_to_the_paper_revision(launch, name):
+def test_rl_prompts_are_pinned_to_the_goedel_revision(launch, name):
     output = launch(name)
-    assert output['HF_DATASET'] == 'formalmathatepfl/rl_data'
+    assert output['HF_DATASET'] == 'Goedel-LM/RL_dataset_V2'
     assert output['HF_DATASET_REVISION'] == RL_DATA_REVISION
     assert output['HF_VAL_SPLIT'] == 'validation'
     assert output['VAL_MAX_SAMPLES'] == '500'
@@ -383,3 +383,11 @@ def test_grpo_sh_replay_switch_selects_the_arm_pool(tmp_path):
     assert values['actor_rollout_ref.actor.sft_replay.files'] == str(tmp_path / 'run' / 'sft_replay_pool.parquet')
     code, _, _, stderr = _dry_run(tmp_path, {'FEEDBACK_AUX': '1', 'SFT_REPLAY_ENABLED': 'maybe'})
     assert code == 1 and 'not a recognised boolean' in stderr
+
+
+@pytest.mark.parametrize('name', LAUNCHERS)
+def test_custom_dataset_does_not_inherit_the_goedel_pin(launch, name):
+    output = launch(name, {'HF_DATASET': 'example/prompts'})
+    assert output['HF_DATASET_REVISION'] is None
+    output = launch(name, {'HF_DATASET': 'example/prompts', 'HF_DATASET_REVISION': 'v2'})
+    assert output['HF_DATASET_REVISION'] == 'v2'

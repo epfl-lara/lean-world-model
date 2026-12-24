@@ -27,3 +27,4 @@ orjson
 tqdm
 pytest
 pyyaml
+rapidfuzz>=3.10,<4

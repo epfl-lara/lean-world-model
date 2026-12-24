@@ -8,9 +8,9 @@
 # MODEL_PATH is required: the self-distilled S8 SFT checkpoint, which
 # src/training/sft/self_distill_s8.yaml produces (outputs/self-distill-s8).
 #
-# HF_TRAIN_SPLIT defaults to train_filtered_qwen3_8b of formalmathatepfl/rl_data, the GRPO
+# HF_TRAIN_SPLIT defaults to train_filtered_qwen3_8b, the GRPO
 # pool filtered with WM8's attempts. Appendix A.3 filters the pool with each prover's own
-# attempts (src/data/build_qwen3_grpo_splits.py); rl_data does not publish an S8 pool.
+# attempts (src/data/build_qwen3_grpo_splits.py).
 #
 # Every setting below can be overridden from the environment. Documented variants:
 #   S8 with SFT replay (the control run of Section 5.2):
@@ -34,9 +34,10 @@ export FEEDBACK_AUX=${FEEDBACK_AUX:-0}
 export LEAN_FEEDBACK_AUX=${LEAN_FEEDBACK_AUX:-0}
 export SFT_REPLAY_ENABLED=${SFT_REPLAY_ENABLED:-0}
 export ACTOR_PACKING=${ACTOR_PACKING:-baseline}
-# RL prompts: formalmathatepfl/rl_data at the revision of the paper's runs.
-export HF_DATASET=${HF_DATASET:-formalmathatepfl/rl_data}
-export HF_DATASET_REVISION=${HF_DATASET_REVISION:-55410d531e86938a231149784fb693b246b9bfc1}
+export HF_DATASET=${HF_DATASET-Goedel-LM/RL_dataset_V2}
+if [[ "${HF_DATASET}" == "Goedel-LM/RL_dataset_V2" ]]; then
+    export HF_DATASET_REVISION=${HF_DATASET_REVISION:-5c99dce377f387bd271d726f205e69380b792a9d}
+fi
 export HF_TRAIN_SPLIT=${HF_TRAIN_SPLIT:-train_filtered_qwen3_8b}
 export HF_VAL_SPLIT=${HF_VAL_SPLIT:-validation}
 export VAL_MAX_SAMPLES=${VAL_MAX_SAMPLES:-500}

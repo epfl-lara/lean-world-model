@@ -8,6 +8,7 @@ import pandas as pd
 from datasets import Dataset, load_dataset
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
+from data import goedel_splits  # noqa: E402
 from utils.prompt_utils import instruction_for, with_instruction  # noqa: E402
 
 
@@ -94,7 +95,10 @@ def load_hf_records(
     include_system_prompt: bool,
     revision: str | None = None,
 ) -> list[dict]:
-    dataset = load_dataset(dataset_name, split=split, revision=revision)
+    if dataset_name == goedel_splits.REPO:
+        dataset = goedel_splits.load_split(split, revision)
+    else:
+        dataset = load_dataset(dataset_name, split=split, revision=revision)
     df = dataset.to_pandas()
     return records_from_frame(
         df,

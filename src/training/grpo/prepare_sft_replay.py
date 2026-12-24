@@ -3,9 +3,8 @@
 
 The pool's CONTENT lives on the hub (default
 formalmathatepfl/feedback_data_training:sft_replay_feedback; classic uses
-formalmathatepfl/sft_classic:sft_replay_classic), exactly like the RL arm reads
-rl_data:train_filtered. This script is the analogue of prepare_rl_data.py: download the
-split, tokenise it for THIS run's model, write one parquet next to the run. No sampling,
+formalmathatepfl/sft_classic:sft_replay_classic). Download the split, tokenise it
+for THIS run's model, write one parquet next to the run. No sampling,
 no quotas, no cross-run caches -- composition decisions were made at publish time, and
 every run owns its own tokenised copy under its own RUN_ROOT, so concurrent experiments
 share nothing on disk.

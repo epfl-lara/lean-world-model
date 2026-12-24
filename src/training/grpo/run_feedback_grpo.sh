@@ -16,8 +16,7 @@
 #   WM4:  MODEL_PATH=<WM4 self-distillation SFT checkpoint> HF_TRAIN_SPLIT=<WM4 pool>
 #         The checkpoint comes from the SFT stages run from Qwen3-4B-Base (see
 #         src/training/sft/sft_wm8.yaml); the pool from the pre-RL filter of Appendix A.3
-#         (src/data/build_qwen3_grpo_splits.py) applied to WM4's own attempts. rl_data
-#         publishes only the pool filtered with WM8's attempts, train_filtered_qwen3_8b.
+#         (src/data/build_qwen3_grpo_splits.py) applied to WM4's own attempts.
 #   Without the auxiliary losses ("a separate ablation that, like S8, omits the feedback and
 #   replay losses", Section 5.2):
 #         FEEDBACK_AUX=0 LEAN_FEEDBACK_AUX=0 SFT_REPLAY_ENABLED=0
@@ -45,11 +44,10 @@ export FEEDBACK_AUX=${FEEDBACK_AUX:-1}
 export LEAN_FEEDBACK_AUX=${LEAN_FEEDBACK_AUX:-1}
 export MODEL_PATH=${MODEL_PATH:-formalmathatepfl/qwen3-sft-feedback-with-proof-repair-rl}
 
-# RL prompts: formalmathatepfl/rl_data at the revision of the paper's runs.
-# train_filtered_qwen3_8b is WM8's GRPO pool after the pre-RL filter (21,825 problems,
-# Appendix A.3); validation is the held-out split, of which at most 500 problems are scored.
-export HF_DATASET=${HF_DATASET:-formalmathatepfl/rl_data}
-export HF_DATASET_REVISION=${HF_DATASET_REVISION:-55410d531e86938a231149784fb693b246b9bfc1}
+export HF_DATASET=${HF_DATASET-Goedel-LM/RL_dataset_V2}
+if [[ "${HF_DATASET}" == "Goedel-LM/RL_dataset_V2" ]]; then
+    export HF_DATASET_REVISION=${HF_DATASET_REVISION:-5c99dce377f387bd271d726f205e69380b792a9d}
+fi
 export HF_TRAIN_SPLIT=${HF_TRAIN_SPLIT:-train_filtered_qwen3_8b}
 export HF_VAL_SPLIT=${HF_VAL_SPLIT:-validation}
 export QUESTION_FIELD=${QUESTION_FIELD:-question_feedback}
@@ -87,7 +85,7 @@ export FEEDBACK_LOSS_LAMBDA=${FEEDBACK_LOSS_LAMBDA:-0.1}
 export MASK_GENERATED_FEEDBACK=${MASK_GENERATED_FEEDBACK:-False}
 
 # SFT replay (Table 10): rho = 0.1, 128 examples per optimizer step, micro-batch 1, seed
-# 1234, prompt plus target at most 32,768 tokens, from the 161,030 direct and repair
+# 1234, prompt plus target at most 32,768 tokens, from the direct and repair
 # examples of split sft_replay_feedback of formalmathatepfl/feedback_data_training. The
 # pool is tokenised for MODEL_PATH into ${RUN_ROOT}/sft_replay_pool.parquet at launch.
 export SFT_REPLAY_ENABLED=${SFT_REPLAY_ENABLED:-1}

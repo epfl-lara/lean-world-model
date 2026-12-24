@@ -11,7 +11,7 @@
 # self_distill_wm8 in src/training/sft/dataset_info.json, with columns question and answer
 # in the format of EPFL-LARA/lean-world-model-sft (world-model prompt; each answer ends
 # with <|endoftext|>). The targets are the initial-SFT checkpoint's Lean-verified responses
-# to the self_distillation split of formalmathatepfl/rl_data (29,480 problems; 16 samples
+# to the self_distillation split of src/data/goedel_splits.py (16 samples
 # per problem, temperature 0.5, top-p 0.95), with predicted feedback replaced by Lean's
 # annotations and repair responses retained.
 # This release does not include the script that assembles these targets.

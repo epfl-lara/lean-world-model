@@ -5,7 +5,7 @@
 #
 #   bash src/training/sft/train.sh src/training/sft/reasoning_sft_wm8.yaml
 #
-# Data: EPFL-LARA/lean-world-model-reasoning-sft, split train (111,880 examples;
+# Data: EPFL-LARA/lean-world-model-reasoning-sft, split train (111,399 examples;
 # question_feedback -> answer_feedback), registered as lean_reasoning_sft_feedback in
 # src/training/sft/dataset_info.json. Template empty adds no chat markup and no
 # end-of-text token; the answers in the dataset end with <|endoftext|>.

@@ -27,7 +27,7 @@ Datasets:
 - [`lean-world-model-cpt`](https://huggingface.co/datasets/EPFL-LARA/lean-world-model-cpt): continued-pretraining corpus of Lean source and documentation from Mathlib and Lean Pool
 - [`lean-world-model-sft`](https://huggingface.co/datasets/EPFL-LARA/lean-world-model-sft): supervised fine-tuning data with direct proofs and feedback-annotated repair histories
 - [`lean-world-model-reasoning-sft`](https://huggingface.co/datasets/EPFL-LARA/lean-world-model-reasoning-sft): informal-reasoning data for WM8 + reasoning and S8 + reasoning
-- GRPO problems come from [`Goedel-LM/RL_dataset_V2`](https://huggingface.co/datasets/Goedel-LM/RL_dataset_V2), with prepared prompts and filters in [`formalmathatepfl/rl_data`](https://huggingface.co/datasets/formalmathatepfl/rl_data)
+- GRPO problems come from [`Goedel-LM/RL_dataset_V2`](https://huggingface.co/datasets/Goedel-LM/RL_dataset_V2)
 
 ## Setup
 

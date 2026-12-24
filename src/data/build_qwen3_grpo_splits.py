@@ -17,16 +17,11 @@ directory receives the three pools as parquet files, theorem_difficulty.parquet
 downloaded attempt files, about 29 GB for the split below), sources.json and
 manifest.json.
 
-The published split train_filtered_qwen3_8b of formalmathatepfl/rl_data (commit
-55410d531e86938a231149784fb693b246b9bfc1: 21,825 of the 65,221 theorems, with 36,858
-hard and 6,538 easy) was built from 521,768 attempts, eight per theorem from one
-Qwen3-8B world-model checkpoint, with
-
     python src/data/build_qwen3_grpo_splits.py \\
         --attempts-repo etiennebamas/rl-inference-train \\
         --attempts-revision a01af02b7c13df08df47a2d4614dba999b0f2a09 \\
-        --dataset-repo formalmathatepfl/rl_data \\
-        --dataset-revision 8a847f096d6d520752b6b8a60879c506ad4cbc52 \\
+        --dataset-repo Goedel-LM/RL_dataset_V2 \\
+        --dataset-revision 5c99dce377f387bd271d726f205e69380b792a9d \\
         --timeout-policy unsuccessful --output-dir <output-dir>
 """
 
@@ -41,11 +36,15 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 import time
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 from huggingface_hub import HfApi, hf_hub_download
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from data import goedel_splits  # noqa: E402
 
 try:
     import orjson
@@ -323,7 +322,7 @@ def main() -> None:
                         help="Hub dataset with the *_evaluated.jsonl attempt files")
     parser.add_argument("--attempts-revision", required=True)
     parser.add_argument("--dataset-repo", required=True,
-                        help="Hub dataset with the train, validation and train_filtered parquet splits")
+                        help="Goedel or a Hub dataset with train, validation and train_filtered parquet splits")
     parser.add_argument("--dataset-revision", required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=2)
@@ -338,6 +337,8 @@ def main() -> None:
     source_identity = {"version": VERSION, "attempts_repo": args.attempts_repo,
                        "attempts_revision": attempts_sha, "dataset_repo": args.dataset_repo,
                        "dataset_revision": dataset_sha}
+    if args.dataset_repo == goedel_splits.REPO:
+        source_identity["split_index_sha256"] = hashlib.sha256(goedel_splits.INDEX.read_bytes()).hexdigest()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     identity_path = args.output_dir / "sources.json"
     if identity_path.exists() and json.loads(identity_path.read_text()) != source_identity:
@@ -355,6 +356,10 @@ def main() -> None:
     tables = {}
     upstream = {}
     for split in ("train", "validation", "train_filtered"):
+        if args.dataset_repo == goedel_splits.REPO:
+            tables[split] = goedel_splits.load_split(split, dataset_sha)
+            upstream[split] = {"rows": len(tables[split]), "index_sha256": source_identity["split_index_sha256"]}
+            continue
         filename = f"data/{split}-00000-of-00001.parquet"
         path = hf_hub_download(args.dataset_repo, filename, repo_type="dataset", revision=dataset_sha)
         tables[split] = pq.read_table(path)

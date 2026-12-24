@@ -95,8 +95,7 @@ if [[ -z "${MODEL_PATH}" ]]; then
     exit 2
 fi
 
-# The launchers read the RL prompts from formalmathatepfl/rl_data (HF_DATASET, optionally
-# pinned to a commit with HF_DATASET_REVISION); its held-out split is 'validation'.
+# The launchers use the indexed Goedel splits in src/data/goedel_splits.py.
 # RAW_TRAIN_FILES/RAW_VAL_FILES are an offline fallback used only when HF_DATASET is empty:
 # local parquet files with the same columns. A missing file stops the launch.
 RAW_TRAIN_FILES=${RAW_TRAIN_FILES:-${DATA_DIR}/rl_data/train.parquet}
@@ -378,7 +377,7 @@ FEEDBACK_LOSS_LAMBDA=${FEEDBACK_LOSS_LAMBDA:-${DEFAULT_FEEDBACK_LOSS_LAMBDA}}
 # of real SFT examples, added to the same optimizer step as the policy gradient with
 # coefficient rho = SFT_REPLAY_LAMBDA.
 #
-# The pool is a PUBLISHED SPLIT, read from the hub like the RL prompts (161,030 direct and
+# The pool is a PUBLISHED SPLIT, read from the hub like the RL prompts (direct and
 # repair examples). At launch it is tokenised for THIS run's model into ${RUN_ROOT}, so
 # every experiment owns its own copy and concurrent runs share nothing on disk.
 SFT_REPLAY_ENABLED=${SFT_REPLAY_ENABLED:-0}
@@ -667,7 +666,7 @@ if [[ "${DATA_NEEDS_PREPARE}" == "1" ]]; then
         for _raw in "${RAW_TRAIN_FILES}" "${RAW_VAL_FILES}"; do
             if [[ ! -f "${_raw}" ]]; then
                 echo "FATAL: HF_DATASET is empty and the offline fallback ${_raw} does not exist." >&2
-                echo "  Set HF_DATASET=formalmathatepfl/rl_data (the intended source) or point" >&2
+                echo "  Set HF_DATASET=Goedel-LM/RL_dataset_V2 (the intended source) or point" >&2
                 echo "  RAW_TRAIN_FILES/RAW_VAL_FILES at real parquet exports." >&2
                 exit 1
             fi
