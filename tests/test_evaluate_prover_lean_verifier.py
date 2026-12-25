@@ -214,6 +214,31 @@ class VerifierCacheTests(unittest.TestCase):
 
 
 class VerifierSafetyTests(unittest.TestCase):
+    def test_definition_requires_matching_name_and_signature(self):
+        def definition(name="sample", type_name="Nat", constants=None):
+            response = fake_response(declaration=f": {type_name}")
+            decl = response.declarations[0]
+            decl.kind, decl.full_name = "definition", name
+            decl.signature.constants = [type_name] if constants is None else constants
+            return response
+
+        problem = sample_problem(
+            "noncomputable def sample : Nat := 1",
+            formal_statement="noncomputable def sample : Nat :=",
+        )
+        for candidate, expected in [
+            (definition(), True),
+            (definition(name="Other.sample"), False),
+            (definition(type_name="Bool"), False),
+            (definition(constants=[]), False),
+            (fake_response(declaration=": Nat"), False),
+        ]:
+            pool = FakePool(definition(), [candidate])
+            result = verify_problem_candidates(problem, pool, max_attempts=1, batch_size=1)
+            self.assertEqual(result["success"], expected)
+            self.assertIn(":= by sorry", pool.requests[0][0].cmd)
+            self.assertNotIn("sorry", pool.batch_requests[0][0][0].cmd)
+
     def test_escape_hatches_are_rejected_before_lean(self):
         for source, expected in {
             "theorem sample : True := by admit": "contains_admit",

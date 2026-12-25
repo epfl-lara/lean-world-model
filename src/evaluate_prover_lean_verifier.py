@@ -13,7 +13,7 @@ at least one of its candidates is accepted. Each candidate goes through these st
    (``--max-verify-chars``, 0 disables the limit); ``contains_sorry``, ``contains_admit``,
    ``contains_axiom``, ``contains_constant``, ``contains_opaque`` or ``contains_unsafe``
    if the construct occurs outside comments and string literals; ``missing_declaration``
-   if there is no theorem, lemma or example; and ``wrong_import_header`` if the candidate
+   if there is no theorem, lemma, example or definition; and ``wrong_import_header`` if the candidate
    has a leading import block that differs from the benchmark's, or an import command
    outside that block. A candidate without imports gets the benchmark header;
    ``--candidate-header-mode allow`` accepts other leading imports.
@@ -26,9 +26,8 @@ at least one of its candidates is accepted. Each candidate goes through these st
    as Lean prints it, as the benchmark statement elaborated under the same header (with
    twice the time limit), and Lean reports no error and no ``sorry``. A timeout, crash or
    other infrastructure failure leaves the candidate unverified, which counts as unsolved.
-   If the benchmark statement itself cannot be elaborated, or contains no theorem, lemma
-   or example (for example a statement written as a ``def``), no candidate of that
-   problem is run and the problem counts as unsolved.
+   If there is no theorem, lemma or example, the verifier looks for a definition
+   with the requested name and signature. An unusable benchmark statement counts as unsolved.
 
 Output: ``<output-dir>/<model>_<raw outputs file stem>_lean_results.json`` with ``accuracy``
 (solved problems over all problems), Lean pass counts, generated-token statistics
@@ -55,6 +54,7 @@ from lean_interact.interface import LeanError
 try:
     from utils.feedback_utils import remove_feedback_and_state_blocks
     from utils.lean_cache_utils import (
+        DEFINITION_START_RE,
         canonical_leading_imports,
         contains_lean_import_command,
         cpu_affinity_count,
@@ -67,11 +67,12 @@ try:
         split_lean_context_and_declaration,
         split_leading_import_block,
     )
-    from utils.prompt_utils import LEAN4_DEFAULT_HEADER
+    from utils.prompt_utils import LEAN4_DEFAULT_HEADER, _statement_for_declaration_elaboration
 except ModuleNotFoundError:
     sys.path.append(str(Path(__file__).resolve().parent))
     from utils.feedback_utils import remove_feedback_and_state_blocks
     from utils.lean_cache_utils import (
+        DEFINITION_START_RE,
         canonical_leading_imports,
         contains_lean_import_command,
         cpu_affinity_count,
@@ -84,7 +85,7 @@ except ModuleNotFoundError:
         split_lean_context_and_declaration,
         split_leading_import_block,
     )
-    from utils.prompt_utils import LEAN4_DEFAULT_HEADER
+    from utils.prompt_utils import LEAN4_DEFAULT_HEADER, _statement_for_declaration_elaboration
 
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
@@ -340,6 +341,18 @@ def resolve_batch_size(num_workers: int, requested_batch_size: int | None) -> in
     return max(1, num_workers * 4)
 
 
+DeclarationSignature = str | tuple[str, str, tuple[str, ...]]
+
+
+def declaration_signature(decl) -> DeclarationSignature | None:
+    signature = getattr(decl, "signature", None)
+    pp = getattr(signature, "pp", None)
+    if pp and getattr(decl, "kind", None) == "definition":
+        # Lean's printed signature omits the name and can hide local notation.
+        return decl.full_name, pp, tuple(signature.constants)
+    return pp
+
+
 def prepare_statement_context(
     problem_name: str,
     statement_label: str,
@@ -348,7 +361,7 @@ def prepare_statement_context(
     timeout_per_cmd: int,
     header: str,
     max_heartbeats: int = DEFAULT_MAX_HEARTBEATS,
-) -> tuple[int | None, str, bool] | tuple[None, None, None]:
+) -> tuple[int | None, DeclarationSignature, bool] | tuple[None, None, None]:
     if not isinstance(theorem_statement, str) or not theorem_statement.strip():
         print(f"Warning: {problem_name}: missing {statement_label}.")
         return None, None, None
@@ -358,13 +371,15 @@ def prepare_statement_context(
     )
     if not found_declaration or not theorem_code:
         print(
-            f"Warning: {problem_name}: could not locate theorem/lemma/example in {statement_label}."
+            f"Warning: {problem_name}: could not locate a declaration in {statement_label}."
         )
         return None, None, None
 
     # Elaborate the expected statement under the exact same authoritative
     # imports/open scopes used for candidates. This retains any statement-owned
     # context while avoiding one-sided parse/elaboration behavior.
+    if DEFINITION_START_RE.match(theorem_code):
+        theorem_code = _statement_for_declaration_elaboration(theorem_code)
     merged_context = merge_headers(header, context_code)
     full_theorem_code = ensure_max_heartbeats(
         f"{merged_context}\n{theorem_code}", max_heartbeats
@@ -397,7 +412,7 @@ def prepare_statement_context(
             )
             return None, None, None
 
-        theorem_decl = getattr(declarations[-1].signature, "pp", None)
+        theorem_decl = declaration_signature(declarations[-1])
         if not theorem_decl:
             print(
                 f"Warning: {problem_name}: could not recover theorem declaration signature from {statement_label}."
@@ -414,7 +429,7 @@ def prepare_problem_context(
     pool: LeanServerPool,
     timeout_per_cmd: int,
     max_heartbeats: int = DEFAULT_MAX_HEARTBEATS,
-) -> tuple[int | None, str, bool] | tuple[None, None, None]:
+) -> tuple[int | None, DeclarationSignature, bool] | tuple[None, None, None]:
     problem_name = problem.get("name", "unknown_problem")
     header = resolve_problem_header(problem)
     statement_sources = build_problem_statement_sources(problem)
@@ -576,7 +591,7 @@ def verify_problem_candidates(
             continue
 
         # ``has_lean_declaration`` and the project splitter intentionally use
-        # the same theorem/lemma/example grammar. Keep a defensive check here
+        # the same declaration grammar. Keep a defensive check here
         # in case that shared parser changes.
         if not found_declaration or not theorem_code:
             diagnostic.update(
@@ -700,7 +715,7 @@ def verify_problem_candidates(
 
             declarations = getattr(result, "declarations", [])
             if not any(
-                getattr(getattr(decl, "signature", None), "pp", None) == theorem_decl
+                declaration_signature(decl) == theorem_decl
                 for decl in declarations
             ):
                 num_wrong_declared += 1

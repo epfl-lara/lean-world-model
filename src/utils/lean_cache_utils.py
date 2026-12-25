@@ -13,11 +13,12 @@ from typing import Any, Iterable
 
 
 IMPORT_COMMAND_RE = re.compile(r"^import(?:\s+(.+?))?\s*$")
-DECLARATION_START_RE = re.compile(
+_DECLARATION_PREFIX = (
     r"(?m)^\s*(?:@\[[^\n]*\]\s*)*"
     r"(?:(?:private|protected|noncomputable|unsafe|local)\s+)*"
-    r"(?:theorem|lemma|example)\b"
 )
+DECLARATION_START_RE = re.compile(_DECLARATION_PREFIX + r"(?:theorem|lemma|example)\b")
+DEFINITION_START_RE = re.compile(_DECLARATION_PREFIX + r"def\b")
 DECLARATION_NAME_RE = re.compile(
     r"(?m)^\s*(?:@\[[^\n]*\]\s*)*"
     r"(?:(?:private|protected|noncomputable|unsafe|local)\s+)*"
@@ -230,12 +231,14 @@ def forbidden_proof_construct(source: str) -> str | None:
     return None
 
 
+def _declaration_start(source: str) -> re.Match[str] | None:
+    masked = mask_lean_comments_and_strings(source or "")
+    # Keep helper definitions in the context when there is a theorem to prove.
+    return DECLARATION_START_RE.search(masked) or DEFINITION_START_RE.search(masked)
+
+
 def has_lean_declaration(source: str) -> bool:
-    """Whether source contains a theorem/lemma/example declaration."""
-    return (
-        DECLARATION_START_RE.search(mask_lean_comments_and_strings(source or ""))
-        is not None
-    )
+    return _declaration_start(source) is not None
 
 
 def lean_declaration_names(source: str) -> tuple[str, ...]:
@@ -245,11 +248,11 @@ def lean_declaration_names(source: str) -> tuple[str, ...]:
 
 
 def split_lean_context_and_declaration(source: str) -> tuple[str, str, bool]:
-    """Split before the first theorem-like declaration outside comments/strings."""
+    """Split before the first theorem-like declaration, falling back to a definition."""
     text = (source or "").strip()
     if not text:
         return "", "", False
-    match = DECLARATION_START_RE.search(mask_lean_comments_and_strings(text))
+    match = _declaration_start(text)
     if match is None:
         return "", text, False
     return text[: match.start()].strip(), text[match.start() :].strip(), True
