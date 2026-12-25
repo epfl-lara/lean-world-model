@@ -157,6 +157,75 @@ def compact(tokens):
     )
 
 
+def outer_tokens(tokens):
+    """Yield tokens outside parentheses, including each closing delimiter."""
+    depth = 0
+    for i, token in enumerate(tokens):
+        if token in ("(", "{", "["):
+            depth += 1
+        elif token in (")", "}", "]"):
+            depth -= 1
+        if depth == 0:
+            yield i, token
+
+
+def ungroup(tokens):
+    while (
+        tokens[:1] == ("(",)
+        and tokens[-1] == ")"
+        and next(outer_tokens(tokens), None) == (len(tokens) - 1, ")")
+    ):
+        tokens = tokens[1:-1]
+    return tokens
+
+
+def clauses(tokens, separators):
+    tokens = ungroup(tokens)
+    start = 0
+    for i, token in outer_tokens(tokens):
+        if token in separators:
+            yield ungroup(tokens[start:i])
+            start = i + 1
+    yield ungroup(tokens[start:])
+
+
+def predicate(tokens):
+    # Normalize simple comparisons without discarding any constants or
+    # parentheses inside arithmetic expressions.
+    if "in" in tokens:
+        tokens = tuple("∈" if t == "in" else t for t in tokens)
+    if any(t in {"∀", "∃", "→", "∧", "∨", "↔"} for t in tokens):
+        return tokens
+    ops = [
+        (i, t) for i, t in outer_tokens(tokens) if t in {"<", ">", "≤", "≥", "=", "≠"}
+    ]
+    if len(ops) != 1:
+        return tokens
+    i, op = ops[0]
+    left, right = ungroup(tokens[:i]), ungroup(tokens[i + 1 :])
+    if op in (">", "≥"):
+        return right + ("<" if op == ">" else "≤",) + left
+    return left + (op,) + right
+
+
+def context_and_goal(sig):
+    # signature() emits one (: type) group per binder.
+    context = []
+    start = 0
+    for i, token in outer_tokens(sig):
+        if token == ":":
+            return context, ungroup(sig[i + 1 :])
+        if token not in (")", "}", "]"):
+            break
+        binder = sig[start : i + 1]
+        if binder[:2] == ("(", ":"):
+            context.extend(predicate(c) for c in clauses(binder[2:-1], {"∧"}))
+        else:
+            context.append(binder)
+        start = i + 1
+    return (), ()
+
+
 def numerals(tokens):
     return tuple(sorted(t for t in tokens if t.isdecimal()))
 
@@ -183,6 +252,7 @@ class BenchmarkFilter:
         self.types_by_number = defaultdict(dict)
         self.text_by_number = defaultdict(dict)
         self.prefixes = defaultdict(list)
+        self.goals = defaultdict(list)
         targets = {}
         for path in sorted(benchmarks.glob("*.jsonl")):
             for line, raw in enumerate(path.read_text().splitlines(), 1):
@@ -200,6 +270,9 @@ class BenchmarkFilter:
                 self.types_by_number[numerals(key)][ref] = key
                 if len(key) >= 10:
                     self.prefixes[key[:8]].append((key, ref))
+                    context, goal = context_and_goal(sig)
+                    if goal:
+                        self.goals[predicate(goal)].append((context, ref))
                 text = informal(row.get("informal_prefix", ""))
                 if len(text) >= 32:
                     self.informal[text].add(ref)
@@ -228,6 +301,20 @@ class BenchmarkFilter:
                 ("↔",),
             ):
                 hits.add(("extra_clause", ref))
+        # Extra assumptions and sibling clauses can introduce new numerals.
+        # Require the entire goal and each original premise in binder order.
+        if len(key) >= 10 and sig not in self.formal:
+            context, goal = context_and_goal(sig)
+            candidates = [goal]
+            if ("∧" in goal or "↔" in goal) and not any(
+                token == "→" for _, token in outer_tokens(goal)
+            ):
+                candidates.extend(clauses(goal, {"∧", "↔"}))
+            for claim in candidates:
+                for required, ref in self.goals.get(predicate(claim), ()):
+                    remaining = iter(context)
+                    if all(premise in remaining for premise in required):
+                        hits.add(("extended_statement", ref))
         if len(key) >= 6:
             numbers = numerals(key)
             choices = self.types_by_number.get(numbers)

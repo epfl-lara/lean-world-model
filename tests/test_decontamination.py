@@ -28,14 +28,18 @@ def test_benchmark_coverage(index):
 def test_exclusion_list(index):
     with dc.EXCLUSIONS.open() as file:
         rows = list(csv.DictReader(file, delimiter="\t"))
-    covered = set()
+    covered, followup = set(), set()
     for row in rows:
         uid = row["uuid"]
         assert index.check({"uuid": uid})[1]
         if row["reason"] not in ("issue_computed", "variant"):
             covered.add((row["benchmark"], int(row["line"])))
-    assert sum(b == "minif2f" for b, _ in covered) == 153
-    assert sum(b == "proofnet" for b, _ in covered) == 22
+        if row["reason"] == "followup":
+            followup.add((row["benchmark"], int(row["line"])))
+    assert sum(b == "minif2f" for b, _ in followup) == 47
+    assert sum(b == "proofnet" for b, _ in followup) == 10
+    assert sum(b == "minif2f" for b, _ in covered) == 158
+    assert sum(b == "proofnet" for b, _ in covered) == 26
     assert ("minif2f", 302) in covered
 
 
@@ -56,6 +60,27 @@ def test_renamed_binders_and_comments(index, column):
 def test_extra_clause_and_repair_context(index):
     prompt = f"```lean4\n{ALIAS} ∧ v = 2 := by sorry\n```\n```lean4\n{CLEAN}\n```"
     assert ("extra_clause", "minif2f:valid:2") in index.check({"question": prompt})[1]
+
+
+def test_extended_statement_without_exclusions():
+    index = dc.BenchmarkFilter(exclusions=None)
+    decl = """theorem renamed {a b : ℤ} (h : a > 0 ∧ b > 0)
+        (h' : a > b) (h'' : a + b + a * b = 80) : """
+    for goal in ("a = 26", "√3 ≠ 4 ∧ (a = 26)", "a = 26 ↔ √3 ≠ 4"):
+        assert ("extended_statement", "minif2f:valid:2") in index.match(decl + goal)
+    assert not index.match(decl + "a = 27")
+    assert not index.match(decl.replace("80", "81") + "a = 26")
+    assert not index.match(decl + "a = 26 ∧ b = 2 → True")
+    assert not index.match(decl.replace("a + b + a", "(a + b + a)") + "a = 26")
+
+
+def test_followup_alias_and_repair(index):
+    code = "theorem renamed (m : ℕ) (hm : 2 ≤ m) : Nat.Prime (2 ^ m - 1) → Nat.Prime m"
+    assert ("alias", "minif2f:test:330") in index.match(code)
+    code = "theorem renamed {x : ℤ} {q : ℕ} (hq : Nat.Prime q) : x ^ q ≡ x [ZMOD q]"
+    assert ("alias", "proofnet:test:222") in index.match(code)
+    uid = "Goedel-LM/SFT_dataset_v2=2849::repair::7"
+    assert ("followup", "minif2f:valid:13") in index.check({"uuid": uid})[1]
 
 
 def test_mixed_proof_components_do_not_blacklist_rl_ids(index):
